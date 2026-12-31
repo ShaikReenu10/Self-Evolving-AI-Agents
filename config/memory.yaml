@@ -1,0 +1,11 @@
+# Persistent Memory & Cross-Episode Transfer Configuration
+memory_enabled: true
+cross_episode_transfer: true
+max_experiences_retrieved: 3
+relevance_threshold: 0.25
+similarity_weights:
+  bug_type_match: 0.40
+  symbol_overlap: 0.35
+  error_pattern_sim: 0.25
+success_boost: 0.20
+db_path: "database/app.db"

@@ -1,0 +1,16 @@
+# Execution-Grounded Reward Configuration
+reward:
+  successful_test: 10.0
+  partial_test: 3.0
+  failed_test: -3.0
+  edit_cost: 0.1
+  execution_cost: 0.01
+  unnecessary_edit: -1.0
+  localization_weight: 5.0
+
+churn_weights:
+  lines_added: 1.0
+  lines_removed: 1.0
+  files_changed: 2.0
+  failed_patch: 3.0
+  reverted_patch: 5.0

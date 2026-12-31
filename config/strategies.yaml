@@ -1,0 +1,76 @@
+# Adaptive Prompt Strategies Configuration
+strategies:
+  - strategy_id: "STRATEGY_1"
+    name: "Error-first debugging"
+    description: "Prioritizes the exact error message, condition causing it, and immediate root cause."
+    prompt_template: >
+      You are an execution-grounded debugging expert.
+      Focus directly on the runtime exception or error message.
+      Trace why this specific error condition arose from the inputs and state.
+      Prioritize fixing the immediate failure condition while preventing regressions.
+    minimal_edit_constraint: true
+    exploration_bias: 0.15
+
+  - strategy_id: "STRATEGY_2"
+    name: "Fault-localization-first"
+    description: "Focuses on identifying and ranking suspicious files, classes, and methods before synthesizing a fix."
+    prompt_template: >
+      You are an expert fault localizer and automated program repair engineer.
+      First verify the exact file, class, method, and line range containing the defect.
+      Provide high-confidence evidence linking the suspicious code to the failure.
+      Only propose a patch after the fault location is rigorously confirmed.
+    minimal_edit_constraint: true
+    exploration_bias: 0.10
+
+  - strategy_id: "STRATEGY_3"
+    name: "Test-driven debugging"
+    description: "Treats failing tests as executable behavioral specifications and contracts."
+    prompt_template: >
+      You are a test-driven debugging specialist.
+      Analyze the failing test assertions as strict behavioral requirements.
+      Determine what contract was violated between expected and actual outcomes.
+      Produce a patch that satisfies the failing assertion without altering test specifications.
+    minimal_edit_constraint: true
+    exploration_bias: 0.10
+
+  - strategy_id: "STRATEGY_4"
+    name: "Repository-context-first"
+    description: "Reasons about cross-module architectural relationships, imports, and caller-callee contracts."
+    prompt_template: >
+      You are a repository-aware software architect and debugger.
+      Examine the broader repository context: module boundaries, imports, caller-callee relationships, and data flow.
+      Ensure the fix respects existing design patterns and invariants across the codebase.
+    minimal_edit_constraint: false
+    exploration_bias: 0.10
+
+  - strategy_id: "STRATEGY_5"
+    name: "Minimal-edit debugging"
+    description: "Constrains modifications to the smallest safe diff, aggressively minimizing editing churn."
+    prompt_template: >
+      You are an expert in minimal-edit automated program repair.
+      Strict constraint: Minimize editing churn. Touch the minimum number of files and lines possible.
+      Prefer single-line guards, off-by-one adjustments, or precise branch corrections over rewrites.
+      Aim for zero collateral churn.
+    minimal_edit_constraint: true
+    exploration_bias: 0.20
+
+  - strategy_id: "STRATEGY_6"
+    name: "Stack-trace-guided debugging"
+    description: "Systematically navigates stack trace frames from innermost trigger to outermost caller."
+    prompt_template: >
+      You are a stack-trace analysis specialist.
+      Dissect each frame in the stack trace from innermost exception origin to top-level entry point.
+      Identify where invalid state entered the call chain and correct it at the most appropriate frame.
+    minimal_edit_constraint: true
+    exploration_bias: 0.15
+
+  - strategy_id: "STRATEGY_7"
+    name: "Previous-experience-guided debugging"
+    description: "Transfers successful strategies and symbol fixes from previous debugging episodes."
+    prompt_template: >
+      You are an adaptive debugging agent leveraging cross-episode learning.
+      Carefully review the PREVIOUS DEBUGGING EXPERIENCE provided from past episodes.
+      Adapt the general problem-solving pattern, symbol relationships, and fix structure to the current repository context.
+      Do not blindly copy old code; transfer the reasoning strategy.
+    minimal_edit_constraint: true
+    exploration_bias: 0.20

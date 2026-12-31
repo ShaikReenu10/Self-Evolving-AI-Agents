@@ -1,0 +1,164 @@
+{% extends 'base.html' %}
+{% block title %}Mission Control{% endblock %}
+{% block content %}
+<main class="dashboard-page">
+  <div class="container-fluid px-4 px-xl-5">
+    <div class="page-head">
+      <div>
+        <div class="eyebrow"><span></span> {% if current_user %}{{ current_user|upper }} / ISOLATED DB ({{ user_db_name }}){% else %}OBSERVABILITY / LIVE SQLITE TELEMETRY{% endif %}</div>
+        <h1>Mission control</h1>
+        <p class="muted">Your personal memory, predictions, records, and execution graphs.</p>
+      </div>
+      <div class="demo-badge">
+        {% if demo_mode %}<i class="bi bi-circle-fill"></i> Demo mode{% else %}<i class="bi bi-cloud-check"></i> Live mode{% endif %}
+      </div>
+    </div>
+
+    <!-- Clean repository state banner -->
+    <div id="cleanBanner" class="alert alert-success d-none mb-3 py-3 border-0 shadow-sm">
+      <i class="bi bi-check-circle-fill me-2 fs-5 align-middle"></i>
+      <span class="align-middle"><strong>All scanned repositories are clean</strong> — no bugs detected, 0% fault rate, 0% reward baseline.</span>
+    </div>
+
+    <div id="stats" class="row g-3 metric-grid">
+      <div class="col-6 col-xl-2">
+        <a class="metric-card metric-card-link" href="{{ url_for('repositories') }}" title="View indexed repositories">
+          <span>Repositories</span>
+          <strong data-stat="repositories">—</strong>
+          <i class="bi bi-folder2-open"></i>
+          <em class="card-cta">View <i class="bi bi-arrow-up-right"></i></em>
+        </a>
+      </div>
+      <div class="col-6 col-xl-2">
+        <a class="metric-card metric-card-link" href="{{ url_for('dashboard_detail', section='episodes') }}" title="View all debugging episodes">
+          <span>Episodes</span>
+          <strong data-stat="episodes">—</strong>
+          <i class="bi bi-cpu"></i>
+          <em class="card-cta">View <i class="bi bi-arrow-up-right"></i></em>
+        </a>
+      </div>
+      <div class="col-6 col-xl-2">
+        <a class="metric-card metric-card-link" href="{{ url_for('dashboard_detail', section='clean-scans') }}" title="View clean repository scans">
+          <span>Clean scans</span>
+          <strong data-stat="clean_scans">—</strong>
+          <i class="bi bi-shield-check"></i>
+          <em class="card-cta">View <i class="bi bi-arrow-up-right"></i></em>
+        </a>
+      </div>
+      <div class="col-6 col-xl-2">
+        <a class="metric-card metric-card-link" href="{{ url_for('dashboard_detail', section='tests', status='passed') }}" title="View passed test executions">
+          <span>Tests passed</span>
+          <strong data-stat="passed_tests">—</strong>
+          <i class="bi bi-terminal"></i>
+          <em class="card-cta">View <i class="bi bi-arrow-up-right"></i></em>
+        </a>
+      </div>
+      <div class="col-6 col-xl-2">
+        <a class="metric-card metric-card-link" href="{{ url_for('dashboard_detail', section='faults') }}" title="View fault localization & confidence">
+          <span>Fault Conf</span>
+          <strong data-stat="average_localization_confidence">—</strong>
+          <i class="bi bi-bullseye"></i>
+          <em class="card-cta">View <i class="bi bi-arrow-up-right"></i></em>
+        </a>
+      </div>
+      <div class="col-6 col-xl-2">
+        <a class="metric-card metric-card-link accent" href="{{ url_for('dashboard_detail', section='rewards') }}" title="View reward breakdown">
+          <span>Average reward</span>
+          <strong data-stat="average_reward">—</strong>
+          <i class="bi bi-graph-up-arrow"></i>
+          <em class="card-cta">View <i class="bi bi-arrow-up-right"></i></em>
+        </a>
+      </div>
+    </div>
+
+    <div class="row g-4 mt-1">
+      <div class="col-lg-8">
+        <div class="panel chart-panel">
+          <div class="panel-head">
+            <div>
+              <span class="panel-label">REWARD SIGNAL</span>
+              <h3>Episodes over time</h3>
+            </div>
+            <span class="live-dot">LIVE</span>
+          </div>
+          <canvas id="rewardChart" height="110"></canvas>
+          <div id="rewardEmpty" class="chart-empty d-none">No episode data available yet.</div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <span class="panel-label">EXECUTION</span>
+              <h3>Test outcomes</h3>
+            </div>
+          </div>
+          <canvas id="testChart" height="220"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4 mt-1">
+      <div class="col-lg-6">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <span class="panel-label">LTM</span>
+              <h3>Strategy memory</h3>
+            </div>
+            <a href="{{ url_for('repositories') }}" class="text-link">Inspect <i class="bi bi-arrow-up-right"></i></a>
+          </div>
+          <div id="strategyList" class="rank-list"></div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <span class="panel-label">SECE</span>
+              <h3>Prompt controller</h3>
+            </div>
+          </div>
+          <div id="promptList" class="rank-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4 mt-1">
+      <div class="col-12">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <span class="panel-label">FAULT LOCALIZATION TELEMETRY</span>
+              <h3>Candidate fault density</h3>
+            </div>
+          </div>
+          <div id="localizationContent" class="p-3">
+            <div id="localizationEmpty" class="text-center py-4 text-muted">
+              <i class="bi bi-shield-check fs-2 text-success d-block mb-2"></i>
+              No faults detected across scanned repositories
+            </div>
+            <div class="table-responsive">
+              <table id="localizationTable" class="admin-table d-none">
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>File</th>
+                    <th>Score</th>
+                  </tr>
+                </thead>
+                <tbody id="localizationBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

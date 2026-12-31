@@ -1,0 +1,330 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} · Mission Control{% endblock %}
+{% block content %}
+<main class="dashboard-page">
+  <div class="container-fluid px-4 px-xl-5">
+    <div class="page-head">
+      <div>
+        <div class="eyebrow"><span></span> {% if current_user %}{{ current_user|upper }} / ISOLATED DB ({{ user_db_name }}){% else %}MISSION CONTROL{% endif %}</div>
+        <h1>{{ title }}</h1>
+        <p class="muted mb-0">{{ subtitle }}</p>
+      </div>
+      <a class="btn btn-outline-light" href="{{ url_for('dashboard') }}">
+        <i class="bi bi-arrow-left me-1"></i> Back to Mission Control
+      </a>
+    </div>
+
+    <div class="detail-tabs mb-4">
+      <a class="detail-tab" href="{{ url_for('repositories') }}"><i class="bi bi-folder2-open"></i> Repositories</a>
+      <a class="detail-tab {% if section == 'episodes' %}active{% endif %}" href="{{ url_for('dashboard_detail', section='episodes') }}"><i class="bi bi-cpu"></i> Episodes</a>
+      <a class="detail-tab {% if section == 'clean-scans' %}active{% endif %}" href="{{ url_for('dashboard_detail', section='clean-scans') }}"><i class="bi bi-shield-check"></i> Clean scans</a>
+      <a class="detail-tab {% if section == 'tests' %}active{% endif %}" href="{{ url_for('dashboard_detail', section='tests', status='passed') }}"><i class="bi bi-terminal"></i> Tests</a>
+      <a class="detail-tab {% if section == 'faults' %}active{% endif %}" href="{{ url_for('dashboard_detail', section='faults') }}"><i class="bi bi-bullseye"></i> Fault Conf</a>
+      <a class="detail-tab {% if section == 'rewards' %}active{% endif %}" href="{{ url_for('dashboard_detail', section='rewards') }}"><i class="bi bi-graph-up-arrow"></i> Rewards</a>
+    </div>
+
+    <div class="row g-3 mb-4">
+      {% for label, value in summary %}
+      <div class="col-6 col-lg-3">
+        <div class="metric-card">
+          <span>{{ label }}</span>
+          <strong>{{ value }}</strong>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if section in ['episodes', 'clean-scans'] %}
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="panel-label">{{ 'CLEAN BASELINE' if section == 'clean-scans' else 'EPISODE LOG' }}</span>
+          <h3>{{ 'Verified clean scans' if section == 'clean-scans' else 'All debugging episodes' }}</h3>
+        </div>
+      </div>
+      {% if episodes %}
+      <div class="table-responsive">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Bug / Scan</th>
+              <th>Repository</th>
+              <th>Status</th>
+              <th>Strategy</th>
+              <th>Fault target</th>
+              <th>Confidence</th>
+              <th>Reward</th>
+              <th>Created</th>
+              <th>JSON</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ep in episodes %}
+            <tr>
+              <td>#{{ ep.id }}</td>
+              <td>{{ ep.bug_report.title if ep.bug_report else 'Scan' }}</td>
+              <td>{{ ep.repository.name if ep.repository else (ep.bug_report.repository_id if ep.bug_report else '—') }}</td>
+              <td>
+                {% if ep.status == 'clean' or ep.is_clean_scan %}
+                  <span class="pill-badge badge-clean">CLEAN</span>
+                {% elif ep.status == 'success' %}
+                  <span class="pill-badge badge-passed">SUCCESS</span>
+                {% else %}
+                  <span class="pill-badge badge-warn">{{ ep.status|upper }}</span>
+                {% endif %}
+              </td>
+              <td>{{ ep.strategy.name if ep.strategy else '—' }}</td>
+              <td>
+                {% if ep.fault_file %}
+                  <code class="code-chip">{{ ep.fault_file }}:{{ ep.fault_line or 0 }}</code>
+                {% else %}
+                  <span class="muted">No fault</span>
+                {% endif %}
+              </td>
+              <td>{{ '%.1f%%'|format((ep.fault_confidence or 0) * 100) }}</td>
+              <td class="rank-value">{{ '%.3f'|format(ep.reward or 0) }}</td>
+              <td class="muted">{{ ep.created_at.strftime('%Y-%m-%d %H:%M') if ep.created_at else '—' }}</td>
+              <td><a class="text-link" href="/api/episode/{{ ep.id }}" target="_blank">View <i class="bi bi-box-arrow-up-right"></i></a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="chart-empty">
+        <i class="bi bi-inbox fs-2 d-block mb-2 text-info"></i>
+        {% if section == 'clean-scans' %}
+          No clean scans recorded yet in your database.
+        {% else %}
+          No debugging episodes yet. Run the agent from <a class="text-link" href="{{ url_for('debug_page') }}">Debug</a>.
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    {% elif section == 'tests' %}
+    <div class="panel">
+      <div class="panel-head flex-wrap gap-2">
+        <div>
+          <span class="panel-label">EXECUTION HISTORY</span>
+          <h3>Test results ({{ status_filter|upper }})</h3>
+        </div>
+        <div class="btn-group btn-group-sm">
+          <a class="btn {% if status_filter == 'passed' %}btn-cyan{% else %}btn-outline-light{% endif %}" href="{{ url_for('dashboard_detail', section='tests', status='passed') }}">Passed</a>
+          <a class="btn {% if status_filter == 'failed' %}btn-cyan{% else %}btn-outline-light{% endif %}" href="{{ url_for('dashboard_detail', section='tests', status='failed') }}">Failed</a>
+          <a class="btn {% if status_filter == 'timeout' %}btn-cyan{% else %}btn-outline-light{% endif %}" href="{{ url_for('dashboard_detail', section='tests', status='timeout') }}">Timeout</a>
+          <a class="btn {% if status_filter == 'all' %}btn-cyan{% else %}btn-outline-light{% endif %}" href="{{ url_for('dashboard_detail', section='tests', status='all') }}">All</a>
+        </div>
+      </div>
+      {% if tests %}
+      <div class="table-responsive">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Episode</th>
+              <th>Command</th>
+              <th>Status</th>
+              <th>Exit</th>
+              <th>Passed / Failed</th>
+              <th>Duration</th>
+              <th>Output</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in tests %}
+            <tr>
+              <td>#{{ t.id }}</td>
+              <td><a class="text-link" href="/api/episode/{{ t.episode_id }}" target="_blank">#{{ t.episode_id }}</a></td>
+              <td><code class="code-chip">{{ t.command }}</code></td>
+              <td>
+                {% if t.status == 'passed' %}
+                  <span class="pill-badge badge-passed">PASSED</span>
+                {% elif t.status == 'failed' %}
+                  <span class="pill-badge badge-failed">FAILED</span>
+                {% else %}
+                  <span class="pill-badge badge-warn">{{ t.status|upper }}</span>
+                {% endif %}
+              </td>
+              <td>{{ t.exit_code if t.exit_code is not none else '—' }}</td>
+              <td>{{ t.passed_count or 0 }} / {{ t.failed_count or 0 }}</td>
+              <td>{{ '%.2fs'|format(t.duration or 0) }}</td>
+              <td>
+                {% if t.stdout or t.stderr %}
+                <details class="output-details">
+                  <summary>Inspect</summary>
+                  <pre>{{ (t.stdout or '') ~ ('\n' ~ t.stderr if t.stderr else '') }}</pre>
+                </details>
+                {% else %}
+                  <span class="muted">—</span>
+                {% endif %}
+              </td>
+              <td class="muted">{{ t.created_at.strftime('%Y-%m-%d %H:%M') if t.created_at else '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="chart-empty">
+        <i class="bi bi-terminal fs-2 d-block mb-2 text-info"></i>
+        No <strong>{{ status_filter }}</strong> test executions recorded yet.
+      </div>
+      {% endif %}
+    </div>
+
+    {% elif section == 'faults' %}
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="panel-label">LOCALIZATION CANDIDATES</span>
+          <h3>Predicted fault locations</h3>
+        </div>
+      </div>
+      {% if faults %}
+      <div class="table-responsive">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Episode</th>
+              <th>File</th>
+              <th>Function</th>
+              <th>Line</th>
+              <th>Retrieval</th>
+              <th>LLM Confidence</th>
+              <th>Test Evidence</th>
+              <th>Final Score</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for f in faults %}
+            <tr>
+              <td>#{{ f.rank }}</td>
+              <td><a class="text-link" href="/api/episode/{{ f.episode_id }}" target="_blank">#{{ f.episode_id }}</a></td>
+              <td><code class="code-chip">{{ f.file_path }}</code></td>
+              <td>{{ f.function_name or 'module' }}</td>
+              <td>{{ f.line_number or 0 }}</td>
+              <td>{{ '%.3f'|format(f.retrieval_score or 0) }}</td>
+              <td><span class="rank-value">{{ '%.1f%%'|format((f.llm_confidence or 0) * 100) }}</span></td>
+              <td>{{ '%.2f'|format(f.test_evidence or 0) }}</td>
+              <td><strong>{{ '%.3f'|format(f.final_score or 0) }}</strong></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="chart-empty">
+        <i class="bi bi-shield-check fs-2 d-block mb-2 text-success"></i>
+        No faults detected across your scanned repositories.
+      </div>
+      {% endif %}
+    </div>
+
+    {% elif section == 'rewards' %}
+    {% if chart_values %}
+    <div class="panel mb-4">
+      <div class="panel-head">
+        <div>
+          <span class="panel-label">REWARD TREND</span>
+          <h3>Personal reward progression</h3>
+        </div>
+      </div>
+      <canvas id="detailRewardChart" height="90"></canvas>
+    </div>
+    {% endif %}
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="panel-label">REWARD COMPONENTS</span>
+          <h3>Per-episode reward signals</h3>
+        </div>
+      </div>
+      {% if rewards %}
+      <div class="table-responsive">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Episode</th>
+              <th>Status</th>
+              <th>Total</th>
+              <th>Test</th>
+              <th>Localization</th>
+              <th>Action cost</th>
+              <th>Failure penalty</th>
+              <th>Editing penalty</th>
+              <th>Clean?</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in rewards %}
+            {% set ep = episodes_by_id.get(r.episode_id) %}
+            <tr>
+              <td><a class="text-link" href="/api/episode/{{ r.episode_id }}" target="_blank">#{{ r.episode_id }}</a></td>
+              <td>
+                {% if ep and (ep.status == 'clean' or ep.is_clean_scan) %}
+                  <span class="pill-badge badge-clean">CLEAN</span>
+                {% elif ep and ep.status == 'success' %}
+                  <span class="pill-badge badge-passed">SUCCESS</span>
+                {% elif ep %}
+                  <span class="pill-badge badge-warn">{{ ep.status|upper }}</span>
+                {% else %}—{% endif %}
+              </td>
+              <td class="rank-value"><strong>{{ '%.3f'|format(r.total_reward or 0) }}</strong></td>
+              <td>{{ '%.3f'|format(r.test_reward or 0) }}</td>
+              <td>{{ '%.3f'|format(r.localization_reward or 0) }}</td>
+              <td>{{ '%.3f'|format(r.action_cost or 0) }}</td>
+              <td>{{ '%.3f'|format(r.failure_penalty or 0) }}</td>
+              <td>{{ '%.3f'|format(r.editing_penalty or 0) }}</td>
+              <td>{{ 'Yes' if r.clean_scan_zero else 'No' }}</td>
+              <td class="muted">{{ r.created_at.strftime('%Y-%m-%d %H:%M') if r.created_at else '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="chart-empty">
+        <i class="bi bi-graph-up fs-2 d-block mb-2 text-info"></i>
+        No reward records yet. Run an episode from <a class="text-link" href="{{ url_for('debug_page') }}">Debug</a>.
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}
+{% if section == 'rewards' and chart_values %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+  new Chart(document.getElementById('detailRewardChart'), {
+    type: 'line',
+    data: {
+      labels: {{ chart_labels|tojson }},
+      datasets: [{
+        label: 'Total reward',
+        data: {{ chart_values|tojson }},
+        borderColor: '#50e3c2',
+        backgroundColor: 'rgba(80,227,194,.12)',
+        fill: true,
+        tension: 0.35,
+        pointRadius: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { labels: { color: '#8ca4b2' } } },
+      scales: {
+        x: { ticks: { color: '#8ca4b2' }, grid: { color: 'rgba(174,213,228,.08)' } },
+        y: { ticks: { color: '#8ca4b2' }, grid: { color: 'rgba(174,213,228,.08)' } }
+      }
+    }
+  });
+</script>
+{% endif %}
+{% endblock %}

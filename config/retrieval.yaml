@@ -1,0 +1,12 @@
+# Hybrid Retrieval Configuration
+# Combines dense semantic retrieval and sparse lexical retrieval
+dense_weight: 0.6
+sparse_weight: 0.4
+top_k_dense: 10
+top_k_sparse: 10
+final_top_k: 8
+min_symbol_score: 0.1
+symbol_boost: 0.25
+similarity_metric: "cosine"
+include_callers: true
+max_chunk_lines: 80

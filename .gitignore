@@ -1,0 +1,17 @@
+
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.db
+*.sqlite*
+.pytest_cache/
+repositories/
+*.bak
+
+*.zip
+
+Updatd- Self-evolving Ai Agent/

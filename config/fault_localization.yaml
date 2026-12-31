@@ -1,0 +1,13 @@
+# Fault Localization Configuration
+# Suspiciousness Score:
+# FaultScore = w1*stack_trace + w2*retrieval + w3*symbol_match + w4*test_failure + w5*historical
+weights:
+  w1_stack_trace: 0.30
+  w2_retrieval: 0.25
+  w3_symbol_match: 0.20
+  w4_test_failure: 0.15
+  w5_historical: 0.10
+
+ranks_to_evaluate: [1, 3, 5, 10]
+target_reference_top1_acc: 0.476  # 47.6% reference target reported on Defects4J
+min_confidence_threshold: 0.10

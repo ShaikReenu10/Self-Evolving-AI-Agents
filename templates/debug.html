@@ -1,0 +1,268 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 mb-1">🔬 Interactive Debugging & Bug Fixing</h1>
+      <p class="text-muted mb-0">Dual-Memory Architecture: Short-Term Memory (STM) + Long-Term Memory (LTM) + Self-Evolving Context Engineering (SECE)</p>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-primary text-white py-3">
+          <h5 class="card-title mb-0">1. Report Bug / Trigger Agent</h5>
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label fw-bold">Repository</label>
+            <select id="repo-select" class="form-select">
+              {% for r in repositories %}
+                <option value="{{ r.id }}">{{ r.name }} ({{ r.language }})</option>
+              {% else %}
+                <option value="">No repositories indexed yet</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">Choose an uploaded repository to debug.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Title</label>
+            <input id="bug-title" class="form-control" placeholder="e.g. Division returns wrong quotient">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Description</label>
+            <textarea id="bug-desc" class="form-control" rows="3" placeholder="Describe expected vs observed behavior..."></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Stack Trace (optional)</label>
+            <textarea id="bug-stack" class="form-control font-monospace" rows="3" placeholder="Traceback or exception text..."></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Failing Test (optional)</label>
+            <input id="bug-test" class="form-control font-monospace" placeholder="e.g. test_calculator.py::test_divide">
+          </div>
+          <button id="run-agent" class="btn btn-success w-100 py-2 fw-semibold">
+            🚀 Run LS-CM Agent
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-dark text-white py-3">
+          <h5 class="card-title mb-0">2. Agent Execution & Repair Results</h5>
+        </div>
+        <div class="card-body" id="result-box">
+          <div class="text-center py-5 text-muted">
+            <p class="mb-2">Enter bug details on the left and click <b>Run LS-CM Agent</b>.</p>
+            <small>The agent will retrieve code chunks via STM, select an LTM strategy, tune prompts via SECE, localize faults, and generate candidate patches.</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('run-agent').addEventListener('click', async () => {
+  const repoId = document.getElementById('repo-select').value;
+  const title = document.getElementById('bug-title').value.trim();
+  const desc = document.getElementById('bug-desc').value.trim();
+  const stack = document.getElementById('bug-stack').value.trim();
+  const test = document.getElementById('bug-test').value.trim();
+  const box = document.getElementById('result-box');
+
+  if (!repoId) {
+    alert('Please select or upload a repository first.');
+    return;
+  }
+  if (!title || !desc) {
+    alert('Both title and description are required.');
+    return;
+  }
+
+  box.innerHTML = `
+    <div class="text-center py-5">
+      <div class="spinner-border text-primary mb-3" role="status"></div>
+      <p class="text-muted fw-semibold">Running LS-CM loop: Retrieving context, evaluating LTM policy, running LLM and test suite...</p>
+    </div>
+  `;
+
+  try {
+    const bugResp = await fetch('/api/bug/create', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        repository_id: repoId,
+        title: title,
+        description: desc,
+        stack_trace: stack,
+        failing_test: test
+      })
+    });
+    const bug = await bugResp.json();
+    if (!bugResp.ok || bug.error) {
+      box.innerHTML = `<div class="alert alert-danger">${bug.error || 'Failed to create bug report.'}</div>`;
+      return;
+    }
+
+    const runResp = await fetch('/api/agent/run', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({bug_id: bug.id})
+    });
+    const result = await runResp.json();
+    if (!runResp.ok || result.error) {
+      box.innerHTML = `<div class="alert alert-danger">${result.error || 'Failed to execute agent.'}</div>`;
+      return;
+    }
+
+    const ep = result.episode || {};
+    const t = result.test || {};
+    const rw = result.reward || {};
+    const isClean = ep.status === 'clean' || ep.is_clean_scan;
+    const statusClass = isClean ? 'success' : (t.status === 'passed' ? 'success' : 'warning');
+
+    let html = '';
+    if (isClean) {
+      html += `
+        <div class="alert alert-success d-flex justify-content-between align-items-center mb-4">
+          <div>
+            <h5 class="alert-heading mb-1">✅ Repository is clean — no bugs detected.</h5>
+            <div>Tests: <b>passed</b> &nbsp;|&nbsp; Confidence: <b>0%</b> &nbsp;|&nbsp; Reward: <b>0%</b></div>
+          </div>
+          <a class="btn btn-sm btn-outline-success" href="/api/episode/${ep.id}" target="_blank">View JSON</a>
+        </div>
+      `;
+    } else {
+      html += `
+        <div class="alert alert-${statusClass} d-flex justify-content-between align-items-center mb-4">
+          <div>
+            <span class="badge bg-${statusClass} me-2">Episode #${ep.id}</span>
+            <strong>Status:</strong> ${ep.status} &nbsp;|&nbsp;
+            <strong>Test:</strong> ${t.status} &nbsp;|&nbsp;
+            <strong>Reward:</strong> ${rw.total_reward !== undefined ? rw.total_reward : (ep.reward || 0)}
+          </div>
+          <a class="btn btn-sm btn-outline-${statusClass}" href="/api/episode/${ep.id}" target="_blank">View JSON</a>
+        </div>
+      `;
+    }
+
+    html += `
+      <div class="mb-3">
+        <h6 class="fw-bold">🎯 Fault Localization</h6>
+        <div class="p-2 bg-light border rounded">
+          ${isClean ? '<span class="text-success fw-semibold">None (clean repo — 0% confidence)</span>' : `<code>${ep.fault_file || 'None'}</code> :: <code>${ep.fault_function || 'module'}</code> (line ${ep.fault_line || 1}) <span class="badge bg-secondary ms-2">Confidence: ${(ep.fault_confidence || 0).toFixed(2)}</span>`}
+        </div>
+      </div>
+
+      <div class="row g-2 mb-3">
+        <div class="col-md-6">
+          <div class="p-2 border rounded bg-white">
+            <h6 class="small text-muted fw-bold mb-1">🧠 LTM Strategy</h6>
+            <div>${ep.strategy || 'Historical Strategy'}</div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="p-2 border rounded bg-white">
+            <h6 class="small text-muted fw-bold mb-1">🎛️ SECE Prompt</h6>
+            <div>${ep.prompt || 'Adaptive Configuration'}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <h6 class="fw-bold">📚 Short-Term Memory Retrieved Contexts (Top Chunks)</h6>
+        <ol class="small list-group list-group-numbered mb-0">
+          ${(result.contexts || []).slice(0, 5).map(c => `
+            <li class="list-group-item d-flex justify-content-between align-items-start">
+              <div class="ms-2 me-auto">
+                <div class="fw-bold"><code>${c.file_path}</code> : ${c.function_name || 'module'}</div>
+                <small class="text-muted">Lines ${c.start_line}-${c.end_line}</small>
+              </div>
+              <span class="badge bg-primary rounded-pill">Score: ${(c.hybrid_score || 0).toFixed(3)}</span>
+            </li>
+          `).join('')}
+        </ol>
+      </div>
+
+      <div class="mb-3">
+        <h6 class="fw-bold">💡 LLM Analysis</h6>
+        <div class="p-3 bg-light border rounded small">${(result.analysis?.analysis || 'No analysis available.').replace(/\n/g, '<br>')}</div>
+      </div>
+
+      <div class="mb-3">
+        <h6 class="fw-bold">🔧 Recommended Actions</h6>
+        <ul class="small mb-0">
+          ${(result.analysis?.recommended_actions || []).map(a => `<li>${a}</li>`).join('')}
+        </ul>
+      </div>
+    `;
+
+    if (isClean) {
+      html += `
+        <div class="p-3 border rounded bg-light mt-3 text-muted">
+          <h6 class="fw-bold text-success mb-1">🩹 Patch Proposal</h6>
+          <p class="small mb-0">No patch needed — repository is completely clean and all tests passed.</p>
+        </div>
+      `;
+    } else if (result.analysis?.patch) {
+      const p = result.analysis.patch;
+      html += `
+        <div class="p-3 border rounded bg-white shadow-sm mt-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="fw-bold text-success mb-0">🩹 Proposed Code Patch</h6>
+            <button class="btn btn-sm btn-success" id="btn-apply-patch" data-id="${ep.id}">
+              Apply Patch & Re-test
+            </button>
+          </div>
+          <p class="small text-muted mb-2"><b>Target File:</b> <code>${p.file}</code> — ${p.explanation || ''}</p>
+          ${result.unified_diff ? `<pre class="p-2 bg-dark text-light rounded small" style="max-height: 250px; overflow-y: auto;">${result.unified_diff}</pre>` : ''}
+          <div id="patch-status" class="mt-2"></div>
+        </div>
+      `;
+    } else if (result.analysis?.patch_proposal) {
+      html += `
+        <div class="p-3 border rounded bg-white shadow-sm mt-3">
+          <h6 class="fw-bold text-secondary mb-2">🩹 Patch Proposal / Notes</h6>
+          <pre class="p-2 bg-light rounded small mb-0">${result.analysis.patch_proposal}</pre>
+        </div>
+      `;
+    }
+
+    box.innerHTML = html;
+
+    const applyBtn = document.getElementById('btn-apply-patch');
+    if (applyBtn) {
+      applyBtn.addEventListener('click', async () => {
+        applyBtn.disabled = true;
+        applyBtn.innerText = 'Applying & Testing...';
+        const stBox = document.getElementById('patch-status');
+        try {
+          const apResp = await fetch(`/api/patch/apply/${ep.id}`, {method: 'POST'});
+          const apData = await apResp.json();
+          if (apResp.ok && apData.success) {
+            applyBtn.className = 'btn btn-sm btn-outline-success';
+            applyBtn.innerText = `Applied (${apData.test_status})`;
+            stBox.innerHTML = `<div class="alert alert-success py-1 px-2 small mb-0 mt-2">${apData.message}. Test outcome: <b>${apData.test_status}</b>.</div>`;
+          } else {
+            applyBtn.disabled = false;
+            applyBtn.innerText = 'Apply Patch';
+            stBox.innerHTML = `<div class="alert alert-danger py-1 px-2 small mb-0 mt-2">${apData.message || apData.error || 'Failed to apply patch.'}</div>`;
+          }
+        } catch (e) {
+          applyBtn.disabled = false;
+          applyBtn.innerText = 'Apply Patch';
+          stBox.innerHTML = `<div class="alert alert-danger py-1 px-2 small mb-0 mt-2">${e.message}</div>`;
+        }
+      });
+    }
+
+  } catch (err) {
+    box.innerHTML = `<div class="alert alert-danger">${err.message}</div>`;
+  }
+});
+</script>
+{% endblock %}
