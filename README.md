@@ -216,4 +216,5 @@ Run the full automated test suite with pytest:
 | `/api/dashboard/prompts` | `GET` | Returns SECE prompt usage and bandit statistics |
 | `/api/architecture/results` | `GET` | Returns latest episode memory & execution telemetry |
 
-#Live:https://self-evolving-ai-agents.onrender.com
+🔗 **Live Demo:** 
+https://self-evolving-ai-agents.onrender.com
