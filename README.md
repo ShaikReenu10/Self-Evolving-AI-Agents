@@ -215,3 +215,5 @@ Run the full automated test suite with pytest:
 | `/api/dashboard/strategies` | `GET` | Returns LTM strategy usage and average reward statistics |
 | `/api/dashboard/prompts` | `GET` | Returns SECE prompt usage and bandit statistics |
 | `/api/architecture/results` | `GET` | Returns latest episode memory & execution telemetry |
+
+#Live:https://self-evolving-ai-agents.onrender.com
